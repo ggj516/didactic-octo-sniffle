@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Spin & Win — Demo</title>
+<style>
+  :root{--bg:#0b0b10;--card1:linear-gradient(180deg,#1b1320,#121016);--accent:#ff4f8b;--muted:rgba(255,255,255,0.1)}
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;color:#fff;background:radial-gradient(ellipse at 10% 10%, rgba(255,80,140,0.06), transparent 10%), radial-gradient(ellipse at 90% 90%, rgba(0,200,255,0.02), transparent 10%), var(--bg);display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{width:380px;max-width:100%;background:var(--card1);border-radius:18px;padding:18px;border:2px solid rgba(255,80,140,0.12);box-shadow:0 14px 40px rgba(0,0,0,0.6);position:relative;overflow:hidden}
+  h1{font-size:26px;margin:6px 0 10px;text-align:center;text-shadow:0 6px 18px rgba(255,80,140,0.06);letter-spacing:0.6px}
+  #wheelWrap{display:flex;align-items:center;justify-content:center;position:relative}
+  canvas#wheel{width:260px;height:260px;border-radius:50%;background:transparent;box-shadow:0 6px 20px rgba(0,0,0,0.6);transform-origin:50% 50%}
+  .pointer{position:absolute;top:18%;left:50%;transform:translateX(-50%);width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-bottom:22px solid var(--accent);filter:drop-shadow(0 6px 10px rgba(255,80,140,0.12))}
+  #spinBtn{margin:14px auto 6px;display:block;background:linear-gradient(90deg,#ff6b98,#ff3b5c);border:none;padding:12px 18px;border-radius:12px;font-weight:800;color:#fff;cursor:pointer;width:85%;font-size:16px;box-shadow:0 8px 20px rgba(255,59,92,0.12)}
+  #prizeText{margin-top:8px;text-align:center;font-weight:700}
+  .row{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:12px;flex-wrap:wrap}
+  .demoBtn{background:#222;border-radius:10px;padding:10px 12px;text-decoration:none;color:#fff;font-weight:700;display:inline-flex;gap:10px;align-items:center;border:1px solid rgba(255,255,255,0.04)}
+  .claim{background:#2b2b2e;padding:10px 12px;border-radius:10px;font-weight:800;opacity:0.7}
+  .claim.enabled{background:#ffd24d;color:#111;opacity:1;cursor:pointer;border:1px solid rgba(0,0,0,0.08)}
+  .small{font-size:12px;color:rgba(255,255,255,0.6);text-align:center;margin-top:10px}
+  footer{font-size:12px;color:rgba(255,255,255,0.45);text-align:center;margin-top:12px}
+</style>
+</head>
+<body>
+  <div class="card" role="main">
+    <h1>Spin & Win — Demo</h1>
+    <div id="wheelWrap">
+      <div class="pointer" aria-hidden="true"></div>
+      <canvas id="wheel" width="520" height="520" aria-label="Spin wheel"></canvas>
+    </div>
+
+    <button id="spinBtn" aria-label="Spin the wheel">SPIN!</button>
+    <div id="prizeText">Spin to win — Click SPIN</div>
+
+    <div class="row" style="margin-top:10px">
+      <!-- Demo Link goes to example demo URL -->
+      <a id="demoLink" class="demoBtn" href="https://example.com/demo" target="_blank" rel="noopener">🔗 Demo Link</a>
+      <div id="claimBtn" class="claim" role="button" aria-pressed="false">Claim Prize</div>
+    </div>
+
+    <div class="small">This is an offline demo — no backend required. Claim stores the prize locally.</div>
+    <footer>Made for you — copy & host anywhere</footer>
+  </div>
+
+<script>
+// Offline Spin & Win demo (single-file). No backend required.
+(() => {
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const cx = canvas.width/2, cy = canvas.height/2, radius = Math.min(cx,cy)-12;
+  const prizes = [50,20,24,10,30,10,5,0];
+  const colors = ['#ff3b5c','#ff8fc6','#ffb84c','#9c8cff','#1348ff','#148c39','#f5d34a','#24d0d9'];
+  const seg = 2*Math.PI / prizes.length;
+
+  function drawWheel(rotation=0){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    for(let i=0;i<prizes.length;i++){
+      const start = i*seg + rotation;
+      const end = start + seg;
+      ctx.beginPath();
+      ctx.moveTo(cx,cy);
+      ctx.arc(cx,cy,radius,start,end);
+      ctx.closePath();
+      ctx.fillStyle = colors[i%colors.length];
+      ctx.fill();
+      // labels
+      ctx.save();
+      ctx.translate(cx,cy);
+      ctx.rotate(start + seg/2);
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 22px Arial';
+      ctx.textAlign = 'right';
+      ctx.fillText('₹' + prizes[i], radius - 18, 10);
+      ctx.restore();
+    }
+    // center circle
+    ctx.beginPath(); ctx.arc(cx,cy,46,0,Math.PI*2); ctx.fillStyle='#0e0e12'; ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='600 16px Arial'; ctx.textAlign='center'; ctx.fillText('SPIN',cx,cy+6);
+  }
+  drawWheel();
+
+  let isSpinning=false;
+  const spinBtn = document.getElementById('spinBtn');
+  const prizeText = document.getElementById('prizeText');
+  const claimBtn = document.getElementById('claimBtn');
+
+  function animateRotation(from, to, duration=4200){
+    const start = performance.now();
+    return new Promise(resolve => {
+      function tick(now){
+        const t = Math.min(1, (now-start)/duration);
+        // ease out cubic
+        const ease = 1 - Math.pow(1-t,3);
+        const cur = from + (to-from)*ease;
+        drawWheel(cur);
+        if(t < 1) requestAnimationFrame(tick);
+        else resolve();
+      }
+      requestAnimationFrame(tick);
+    });
+  }
+
+  spinBtn.addEventListener('click', async ()=>{
+    if(isSpinning) return;
+    isSpinning = true;
+    prizeText.textContent = 'Spinning... Good luck!';
+    // Choose a random index as winning segment
+    const targetIdx = Math.floor(Math.random()*prizes.length);
+    // compute target rotation so that the chosen segment lands at pointer (top)
+    // rotation in radians; we rotate whole wheel so that segment's middle aligns with -90deg (top)
+    const currentRot = 0; // we redraw with absolute rotation each animation so current is 0
+    const fullSpins = Math.floor(Math.random()*3)+4;
+    const segDeg = 360/prizes.length;
+    const stopDeg = fullSpins*360 + (targetIdx*segDeg) + segDeg/2;
+    const to = -(stopDeg * Math.PI / 180);
+    await animateRotation(0, to, 4200);
+    const prize = prizes[targetIdx];
+    prizeText.innerHTML = `You've Won <strong>₹${prize}</strong>`;
+    localStorage.setItem('lastPrize', prize);
+    isSpinning = false;
+  });
+
+  // Claim button uses localStorage to simulate storing the prize; marks claim enabled only when there is a prize > 0
+  function refreshClaimState(){
+    const p = parseFloat(localStorage.getItem('lastPrize') || 0);
+    if(p > 0){
+      claimBtn.classList.add('enabled');
+      claimBtn.setAttribute('aria-pressed','false');
+      claimBtn.textContent = 'Claim Prize';
+    } else {
+      claimBtn.classList.remove('enabled');
+      claimBtn.setAttribute('aria-pressed','false');
+      claimBtn.textContent = 'No prize to claim';
+    }
+  }
+  refreshClaimState();
+
+  claimBtn.addEventListener('click', ()=>{
+    const p = parseFloat(localStorage.getItem('lastPrize') || 0);
+    if(p <= 0){ alert('No prize to claim. Spin first!'); return; }
+    // Simulate claiming: store in wallet-like localStorage and clear lastPrize
+    const wallet = parseFloat(localStorage.getItem('wallet')||0);
+    localStorage.setItem('wallet', (wallet + p).toString());
+    localStorage.removeItem('lastPrize');
+    alert('Claim successful! ₹' + p + ' added to your local wallet. (Demo only)');
+    prizeText.textContent = 'Claimed ₹' + p + ' — Check demo wallet.';
+    refreshClaimState();
+  });
+
+  // Provide small keyboard shortcut: press 'S' to spin (for testers)
+  window.addEventListener('keyup', (e)=>{ if(e.key === 's' || e.key === 'S'){ spinBtn.click(); } });
+
+  // on load, show wallet amount if present
+  const w = parseFloat(localStorage.getItem('wallet')||0);
+  if(w>0){
+    const node = document.createElement('div'); node.style.textAlign='center'; node.style.marginTop='8px';
+    node.innerHTML = `<div style="font-size:13px;color:rgba(255,255,255,0.75)">Demo Wallet: <strong>₹${w}</strong></div>`;
+    document.querySelector('.card').appendChild(node);
+  }
+})();
+</script>
+</body>
+</html>
